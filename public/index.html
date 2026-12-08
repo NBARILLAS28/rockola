@@ -216,7 +216,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ls={get(k,d){try{const v=localStorage.getItem('rk_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('rk_'+k,JSON.stringify(v))}catch(e){}},clear(){try{Object.keys(localStorage).filter(k=>k.startsWith('rk_')).forEach(k=>localStorage.removeItem(k))}catch(e){}}};
 const im=u=>u||'icon-192.png';
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const API='https://api.jamendo.com/v3.0', TEST_ID='709fa152';
+const API='https://api.jamendo.com/v3.0', APP_ID='67495101';
 // Círculo de amigos: pega aquí la URL y la clave pública de tu proyecto Supabase
 // (o déjalas vacías y configúralas desde Ajustes).
 const SB={url:'',key:''};
@@ -259,7 +259,7 @@ const lyrCache={};
 let menuState=null, panelMode='', seeking=false, searchTimer=null;
 
 /* ---------- API ---------- */
-const cid=()=>(st.set.cid||'').trim()||TEST_ID;
+const cid=()=>(st.set.cid||'').trim()||APP_ID;
 const errMsg=e=>/Failed to fetch|NetworkError|Load failed/i.test(e&&e.message||'')?'Sin conexión o la API no responde.':(e&&e.message)||'Error desconocido';
 async function api(path,params){
   const u=new URL(API+path+'/');
@@ -341,7 +341,7 @@ function homeView(){
   else if(h.err)body='<div class="empty"><big>📡</big>'+esc(h.err)+'<div style="margin-top:12px"><button class="btn" data-act="reload">Reintentar</button></div></div>';
   else if(!h.list.length)body='<div class="empty"><big>🎸</big>No encontré canciones con estos filtros.<br>Prueba otro subgénero o desactiva filtros en Ajustes.</div>';
   else body='<div class="bar"><button class="btn pri" data-act="playall" data-ctx="home">'+I.play.replace('<svg','<svg width="16" height="16"')+' Reproducir</button><button class="btn" data-act="shufall" data-ctx="home">Aleatorio</button></div>'+rows(h.list,'home');
-  const demo=!(st.set.cid||'').trim()?'<div class="note"><b>Modo de prueba.</b> Usas la clave de pruebas de Jamendo. Crea la tuya gratis en <a href="https://devportal.jamendo.com" target="_blank" rel="noopener">devportal.jamendo.com</a> y pégala en Ajustes.</div>':'';
+  const demo='';
   return demo+'<div class="chips">'+chips+'</div><div class="bar"><select data-act-change="order" aria-label="Orden">'+opts+'</select></div>'+body;
 }
 function searchView(){
@@ -381,7 +381,7 @@ function setView(){
   const s=st.set;
   const tg=(k,t,d)=>'<div class="set"><div>'+t+'<small>'+d+'</small></div><label class="sw"><input type="checkbox" data-set="'+k+'"'+(s[k]?' checked':'')+'><i></i></label></div>';
   return '<h2>Ajustes</h2>'
-   +'<div class="set" style="display:block"><div>Client ID de Jamendo<small>Si lo dejas vacío se usa una clave de pruebas (no apta para publicar).</small></div><input type="text" id="cidIn" data-set="cid" value="'+esc(s.cid)+'" placeholder="Pega tu client_id" autocapitalize="off" autocomplete="off" spellcheck="false"></div>'
+   +'<div class="set" style="display:block"><div>Client ID de Jamendo<small>Si lo dejas vacío se usa la clave de la app (uso no comercial).</small></div><input type="text" id="cidIn" data-set="cid" value="'+esc(s.cid)+'" placeholder="Pega tu client_id" autocapitalize="off" autocomplete="off" spellcheck="false"></div>'
    +tg('en','Solo letras en inglés','Filtra canciones con voz y letra en inglés.')
    +tg('com','Solo licencias que permiten uso comercial','Oculta las canciones con licencia “NC” (no comercial).')
    +'<div class="set"><div>Calidad de audio<small>Normal ahorra datos.</small></div><select data-set="q" style="flex:none;width:130px"><option value="mp31"'+(s.q==='mp31'?' selected':'')+'>Normal (96 kbps)</option><option value="mp32"'+(s.q==='mp32'?' selected':'')+'>Alta (VBR)</option></select></div>'
