@@ -1,5 +1,5 @@
 /* ROCKOLA service worker: network-first for the app shell, never caches API or audio. */
-const CACHE = 'rockola-v3';
+const CACHE = 'rockola-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -62,6 +62,8 @@ select{background:var(--card);border:1px solid var(--line);border-radius:10px;pa
 .search{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 12px;margin-top:12px}
 .search input{flex:1;background:none;border:0;outline:0;padding:13px 0;min-width:0}
 .search svg{width:20px;height:20px;stroke:var(--mut);fill:none;stroke-width:2;stroke-linecap:round}
+.ytbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;margin:12px 0}.ytbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytrow{display:flex;gap:10px;align-items:center}.ytrow img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#222;flex:none}.ytrow .meta{flex:1;min-width:0}.ytrow .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seg{display:flex;background:var(--card);border-radius:12px;padding:4px;margin:12px 0}
 .seg button{flex:1;padding:9px 4px;border-radius:9px;color:var(--mut);font-weight:600;font-size:14px}
 .seg button.on{background:var(--card2);color:var(--txt)}
@@ -248,7 +250,8 @@ const DEF={cid:'',en:true,com:false,q:'mp31',sbUrl:'',sbKey:''};
 const st={
   tab:'home',genre:'all',order:'popularity_week',
   home:{list:[],loading:false,err:''},
-  search:{q:'',rock:true,list:[],loading:false,err:'',done:false},
+  search:{q:'',rock:true,list:[],loading:false,err:'',done:false,src:'jm'},
+  yt:{cur:null,msg:'',list:ls.get('yt',[])},
   lib:{seg:'fav',pl:null,creating:false,confirmDel:false},
   circ:newCirc(),
   fav:ls.get('fav',[]),pls:ls.get('pls',[]),rec:ls.get('rec',[]),
@@ -346,9 +349,56 @@ function homeView(){
 }
 function searchView(){
   const s=st.search;
-  return '<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Canción, banda o palabra clave" value="'+esc(s.q)+'" autocomplete="off" enterkeyhint="search"></div>'
+  const seg='<div class="seg"><button data-act="src" data-k="jm" class="'+(s.src==='jm'?'on':'')+'">Jamendo</button><button data-act="src" data-k="yt" class="'+(s.src==='yt'?'on':'')+'">YouTube</button></div>';
+  if(s.src==='yt')return seg+ytView();
+  return seg+'<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Canción, banda o palabra clave" value="'+esc(s.q)+'" autocomplete="off" enterkeyhint="search"></div>'
    +'<div class="chips" style="padding-top:10px"><button class="chip'+(s.rock?' on':'')+'" data-act="rockonly">Solo rock</button></div>'
    +'<div id="sres">'+searchResults()+'</div>';
+}
+/* ---------- YouTube (reproductor oficial incrustado) ---------- */
+const YT_ID=/^[A-Za-z0-9_-]{11}$/;
+function ytParse(raw){
+  let u;
+  try{u=new URL(String(raw||'').trim().replace(/^(?!https?:\/\/)/i,'https://'))}catch(e){return ''}
+  const h=u.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/,'');
+  let id='';
+  if(h==='youtu.be')id=u.pathname.slice(1).split('/')[0];
+  else if(h==='youtube.com'||h==='youtube-nocookie.com'){
+    if(u.pathname==='/watch')id=u.searchParams.get('v')||'';
+    else{const m=u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/);if(m)id=m[1]}
+  }
+  return YT_ID.test(id)?id:'';
+}
+function ytSaved(id){return st.yt.list.some(x=>x.id===id)}
+function ytView(){
+  const Y=st.yt, c=Y.cur;
+  const list=Y.list.filter(x=>x&&YT_ID.test(x.id));
+  let box='';
+  if(c&&YT_ID.test(c.id))box='<div class="ytbox"><iframe src="https://www.youtube-nocookie.com/embed/'+c.id+'?playsinline=1&rel=0" title="Reproductor de YouTube" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
+    +'<div class="ytrow" style="margin-bottom:6px"><div class="meta"><b id="ytTitle">'+esc(c.title||'Video de YouTube')+'</b></div><button class="btn sm" data-act="ytsave" id="ytSaveBtn">'+(ytSaved(c.id)?'Guardado ✓':'Guardar')+'</button></div>';
+  return '<form class="inl" id="ytform"><input id="ytIn" placeholder="Pega el link de un video de YouTube" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn pri" type="submit">Ver</button></form>'
+    +(Y.msg?'<div class="msg">'+esc(Y.msg)+'</div>':'')
+    +box
+    +(box?'':'<div class="empty" style="padding:24px 12px"><big>▶️</big>Pega el link de una canción o video de YouTube y suena aquí con el reproductor oficial.</div>')
+    +(list.length?'<h2>Mis videos</h2>'+list.map(x=>'<div class="card ytrow" data-act="ytplay" data-id="'+x.id+'"><img src="https://i.ytimg.com/vi/'+x.id+'/mqdefault.jpg" alt="" loading="lazy"><div class="meta"><b>'+esc(x.title||'Video de YouTube')+'</b></div><button class="btn sm danger" data-act="ytdel" data-id="'+x.id+'">Quitar</button></div>').join(''):'')
+    +'<div class="note">Se reproduce con el reproductor oficial de YouTube, tal cual, con sus anuncios. Los videos y su música pertenecen a sus dueños; ROCKOLA no los descarga ni los guarda, solo recuerda el enlace.</div>';
+}
+function ytOpen(id,title){
+  if(!YT_ID.test(id))return;
+  if(!au.paused)au.pause();
+  const known=st.yt.list.find(x=>x.id===id);
+  st.yt.cur={id,title:title||(known&&known.title)||''};st.yt.msg='';
+  render();
+  if(!st.yt.cur.title)ytTitle(id);
+}
+async function ytTitle(id){
+  try{
+    const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
+    if(!r.ok)return;
+    const j=await r.json();const t=String(j.title||'').slice(0,120);if(!t)return;
+    if(st.yt.cur&&st.yt.cur.id===id){st.yt.cur.title=t;const el=$('#ytTitle');if(el)el.textContent=t}
+    const k=st.yt.list.find(x=>x.id===id);if(k&&!k.title){k.title=t;ls.set('yt',st.yt.list)}
+  }catch(e){}
 }
 function searchResults(){
   const s=st.search;
@@ -388,7 +438,7 @@ function setView(){
    +'<h2>Círculo de amigos</h2><div class="set" style="display:block"><div>URL del proyecto Supabase<small>Por ejemplo: https://abcdxyz.supabase.co</small></div><input type="text" data-set="sbUrl" value="'+esc(s.sbUrl)+'" placeholder="https://…supabase.co" autocapitalize="off" autocomplete="off" spellcheck="false"><div style="height:12px"></div><div>Clave pública (publishable o anon)<small>Nunca pegues aquí la clave service_role.</small></div><input type="text" data-set="sbKey" value="'+esc(s.sbKey)+'" placeholder="sb_publishable_…" autocapitalize="off" autocomplete="off" spellcheck="false"></div>'
    +'<h2>Licencias y créditos</h2><div class="note"><b>Música: Jamendo</b>, bajo licencias Creative Commons. Cada canción muestra su licencia y exige atribución al artista.<br><br><b>Importante:</b> la API gratuita de Jamendo es para uso <b>no comercial</b>. Si vas a cobrar suscripción, mostrar anuncios o vender, necesitas un acuerdo de licencias con Jamendo Licensing o con cada artista.</div>'
    +'<div class="set"><div>Borrar datos de esta app<small>Favoritos, playlists, recientes y ajustes de este dispositivo.</small></div><button class="btn sm danger" data-act="wipe" id="wipeBtn">Borrar</button></div>'
-   +'<p style="color:var(--mut);font-size:12px;text-align:center;margin-top:24px">ROCKOLA · prototipo v0.3</p>';
+   +'<p style="color:var(--mut);font-size:12px;text-align:center;margin-top:24px">ROCKOLA · prototipo v0.4</p>';
 }
 function render(){
   const v=$('#view');
@@ -832,6 +882,13 @@ document.addEventListener('click',e=>{
     case 'genre':st.genre=el.dataset.k;st.home.list=[];loadHome();break;
     case 'reload':loadHome();break;
     case 'rockonly':st.search.rock=!st.search.rock;el.classList.toggle('on',st.search.rock);if(st.search.q.trim())runSearch();break;
+    case 'src':st.search.src=el.dataset.k;render();break;
+    case 'ytplay':ytOpen(el.dataset.id);break;
+    case 'ytsave':{const c=st.yt.cur;if(!c)break;
+      if(ytSaved(c.id)){st.yt.list=st.yt.list.filter(x=>x.id!==c.id);toast('Quitado de Mis videos')}
+      else{st.yt.list.unshift({id:c.id,title:c.title||''});st.yt.list=st.yt.list.slice(0,100);toast('Guardado en Mis videos')}
+      ls.set('yt',st.yt.list);const b=$('#ytSaveBtn');if(b)b.textContent=ytSaved(c.id)?'Guardado ✓':'Guardar';break}
+    case 'ytdel':st.yt.list=st.yt.list.filter(x=>x.id!==el.dataset.id);ls.set('yt',st.yt.list);render();break;
     case 'seg':st.lib.seg=el.dataset.k;st.lib.pl=null;st.lib.creating=false;st.lib.confirmDel=false;render();break;
     case 'plnew':st.lib.creating=true;render();{const n=$('#plname');if(n)n.focus()}break;
     case 'plopen':st.lib.pl=el.dataset.id;st.lib.confirmDel=false;render();break;
@@ -883,7 +940,7 @@ document.addEventListener('click',e=>{
     case 'mrm':{const m=menuState,pid=m.ctx.slice(3),p=st.pls.find(x=>x.id===pid);if(p){p.tracks=p.tracks.filter(x=>x.id!==m.t.id);savePls();render();toast('Quitada de la playlist')}closeMenu();break}
     case 'wipe':
       if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='¿Seguro? Toca otra vez';break}
-      ls.clear();st.circ=newCirc();st.fav=[];st.pls=[];st.rec=[];st.set=Object.assign({},DEF);st.home.list=[];render();toast('Datos borrados');break;
+      ls.clear();st.circ=newCirc();st.fav=[];st.pls=[];st.rec=[];st.yt={cur:null,msg:'',list:[]};st.set=Object.assign({},DEF);st.home.list=[];render();toast('Datos borrados');break;
   }
 });
 document.addEventListener('submit',e=>{
@@ -891,6 +948,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='authform'){doAuth('login');return}
   if(e.target.id==='unform'){doUsername();return}
   if(e.target.id==='frform'){doFriend();return}
+  if(e.target.id==='ytform'){const id=ytParse($('#ytIn').value);if(!id){st.yt.msg='Ese link no parece de YouTube. Prueba con uno como youtube.com/watch?v=… o youtu.be/…';render();return}ytOpen(id);return}
   if(e.target.id==='plform'){const p=newPlaylist($('#plname').value);if(p){st.lib.creating=false;st.lib.pl=p.id;render()}}
   if(e.target.id==='menuPlForm'){const m=menuState,p=newPlaylist($('#menuPlName').value);if(p&&m){addToPlaylist(p.id,m.t);closeMenu();if(st.tab==='lib')render()}}
 });
